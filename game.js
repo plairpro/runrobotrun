@@ -86,7 +86,55 @@ const inkRenderer=createInkRenderer(renderer,scene,camera);
 function resize(){let r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(camera.aspect<1?30:27))/Math.min(1,camera.aspect)));camera.updateProjectionMatrix();inkRenderer.resize()}addEventListener('resize',resize);resize();
 function grounded(){return velocity<=0 && (height<=.001 || !!onVehicleRoof(px,height,objects));}
 function reset(){if(!assetReady){prepareCharacter();return;}for(let o of objects)o.mesh.visible=false;objects=[];state='playing';document.body?.classList?.remove('game-won');time=0;distance=0;lane=0;px=0;lateralSpeed=0;height=0;velocity=0;coyoteRemaining=0;score=0;lives=1;nextSpawn=.7;rowCount=0;lastLaneTraffic=[-100,-100,-100];impactPlane=null;for(const p of sparks)p.sprite.visible=false;for(const m of intersections)scene.remove(m.group);intersections.length=0;for(const b of blocks){b.visible=true;b.userData.surface.visible=true;if(b.userData.cityObjects)b.userData.cityObjects.visible=true;}nextIntersection=0;finish.visible=false;robot.visible=true;robot.position.set(0,0,0);robot.rotation.set(0,Math.PI,0);$('modal').hidden=true;$('result').hidden=true;$('pause').textContent='Пауза';sound.start({restart:true});sync()}
-function end(win){if(state!=='playing')return;state=win?'won':'lost';document.body?.classList?.toggle('game-won',win);if(!win)lives=0;win?sound.win():sound.crash();$('modal').hidden=false;$('caption').hidden=!win;$('caption').textContent=win?'Прибытие в терминал':'';$('title').textContent=win?'ДОБРАЛСЯ':'ПОТРАЧЕНО';$('result-coins').textContent=score;$('result').hidden=false;$('start').textContent='Новый забег';$('quiz').hidden=true;$('quiz-back').hidden=true;submitResult();sync()}
+const FINISH_BONUS = 50;
+
+function celebrateFinish() {
+ const rain = $('finish-coin-rain');
+ const icon = $('result').querySelector('.coin-icon');
+ const coins = document.createDocumentFragment();
+
+ if (!reduce) {
+  for (let i = 0; i < 32; i++) {
+   const coin = icon.cloneNode(true);
+   coin.style.setProperty('--x', `${3 + Math.random() * 92}%`);
+   coin.style.setProperty('--size', `${17 + Math.random() * 23}px`);
+   coin.style.setProperty('--drift', `${Math.random() * 140 - 70}px`);
+   coin.style.setProperty('--fall-time', `${1.2 + Math.random() * 1.05}s`);
+   coin.style.setProperty('--delay', `${Math.random() * .8}s`);
+   coins.append(coin);
+  }
+ }
+ rain.replaceChildren(coins);
+}
+
+function end(win) {
+ if (state !== 'playing') return;
+
+ state = win ? 'won' : 'lost';
+ document.body.classList.toggle('game-won', win);
+ if (win) {
+  score += FINISH_BONUS;
+  $('finish-bonus').textContent = `+${FINISH_BONUS}`;
+  celebrateFinish();
+  sound.win();
+ } else {
+  lives = 0;
+  sound.crash();
+ }
+
+ $('modal').hidden = false;
+ $('caption').hidden = !win;
+ $('caption').textContent = win ? 'Прибытие в терминал' : '';
+ $('title').textContent = win ? 'ДОБРАЛСЯ' : 'ПОТРАЧЕНО';
+ $('result-coins').textContent = score;
+ $('result').hidden = false;
+ $('finish-bonus').hidden = !win;
+ $('start').textContent = 'Новый забег';
+ $('quiz').hidden = true;
+ $('quiz-back').hidden = true;
+ submitResult();
+ sync();
+}
 function jump(){if(state==='paused')togglePause();if(state!=='playing'||(!grounded()&&coyoteRemaining<=0))return;coyoteRemaining=0;velocity=9.9;sound.jump();}
 function move(d){if(state==='playing')lane=Math.max(-1,Math.min(1,lane+d));}
 // Critically damped steering starts from zero lateral speed rather than
@@ -108,6 +156,7 @@ let registration={alias:'',character:''},resultVersion=0,pendingResult=null,runT
 function drawPairQR(url){const qr=qrcode(0,'M');qr.addData(url);qr.make();const n=qr.getModuleCount(),scale=5,margin=4,canvas=$('pair-qr');canvas.width=canvas.height=(n+margin*2)*scale;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#160c20';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+margin)*scale,(y+margin)*scale,scale,scale);}
 let displaySecret;try{displaySecret=sessionStorage.getItem('runner-display-secret');}catch{}if(!/^[a-f0-9]{48}$/.test(displaySecret||'')){displaySecret=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');try{sessionStorage.setItem('runner-display-secret',displaySecret);}catch{}}
 async function beginPair(){
+ $('finish-coin-rain').replaceChildren();
  const version=++pairVersion;runToken=null;registration={alias:'',character:''};
  $('modal').hidden=false;$('result').hidden=true;$('caption').hidden=true;$('quiz').hidden=false;$('save-status').hidden=true;$('save-retry').hidden=true;$('quiz-error').hidden=true;
  $('telegram').hidden=true;$('quiz-label').hidden=true;$('quiz-options').hidden=true;$('quiz-character').hidden=true;$('quiz-back').hidden=true;$('start').hidden=true;
@@ -144,9 +193,49 @@ canvas.addEventListener('touchstart',e=>{if(touch)return;const point=e.changedTo
 canvas.addEventListener('touchmove',e=>steerTouch(matchingTouch(e.changedTouches)),{passive:true});
 canvas.addEventListener('touchend',e=>{const point=matchingTouch(e.changedTouches);if(!point)return;steerTouch(point);if(!touch.used)jump();touch=null;},{passive:true});
 canvas.addEventListener('touchcancel',e=>{if(matchingTouch(e.changedTouches))touch=null;},{passive:true});
-// Standard gamepad controls use press edges so a held stick or button acts once.
-const gamepadState=new Map();
-function pollGamepads(){let pads;try{pads=globalThis.navigator?.getGamepads?.()||[];}catch{return;}const active=new Set();for(const pad of pads){if(!pad||pad.connected===false)continue;active.add(pad.index);const old=gamepadState.get(pad.index)||{x:0,up:false,button:false};const x=pad.axes?.[0]||0,y=pad.axes?.[1]||0,side=x>.55?1:x<-.55?-1:Math.abs(x)<.35?0:old.x,up=y<-.55,button=!!pad.buttons?.[0]?.pressed;if(side&&side!==old.x)move(side);if((up&&!old.up)||(button&&!old.button))jump();gamepadState.set(pad.index,{x:side,up,button});}for(const id of gamepadState.keys())if(!active.has(id))gamepadState.delete(id);}
+// Use press edges so a held stick or button acts once.
+const gamepadState = new Map();
+
+function pollGamepads() {
+ let pads;
+ try {
+  pads = navigator.getGamepads?.() ?? [];
+ } catch {
+  return;
+ }
+
+ const connected = new Set();
+ let steer = 0;
+ let upPressed = false;
+ let aPressed = false;
+ for (const pad of pads) {
+  if (!pad || pad.connected === false) continue;
+  connected.add(pad.index);
+  const previous = gamepadState.get(pad.index) ?? { x: 0, up: false, a: false };
+  const x = pad.axes[0] ?? 0;
+  const y = pad.axes[1] ?? 0;
+  const side = x > .55 ? 1 : x < -.55 ? -1 : Math.abs(x) < .35 ? 0 : previous.x;
+  const up = y < (previous.up ? -.35 : -.55);
+  const a = Boolean(pad.buttons[0]?.pressed);
+  if (side && side !== previous.x && !steer) steer = side;
+  upPressed ||= up && !previous.up;
+  aPressed ||= a && !previous.a;
+  gamepadState.set(pad.index, { x: side, up, a });
+ }
+
+ for (const index of gamepadState.keys()) {
+  if (!connected.has(index)) gamepadState.delete(index);
+ }
+
+ if (document.hidden) return;
+ if (state === 'playing' || state === 'paused') {
+  if (steer) move(steer);
+  if (upPressed || aPressed) jump();
+ } else if (aPressed) {
+  const start = $('start');
+  if (!start.disabled && !start.hidden && !$('modal').hidden) start.click();
+ }
+}
 
 // Reserve the intersection before it appears instead of removing traffic already on screen.
 function pendingIntersectionConflict(o){
