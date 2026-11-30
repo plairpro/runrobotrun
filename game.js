@@ -36,7 +36,7 @@ const intersections=[];
 let loadedCharacterId=null;
 async function prepareCharacter(id=DEFAULT_CHARACTER_ID){
  $('start').disabled=true;$('quiz-back').disabled=true;
- try{const [loaded,city]=await Promise.all([loadedCharacterId===id?Promise.resolve(null):loadCharacter(id,globalThis.RUNNER_MODEL_URL),cityInstalled?Promise.resolve(null):loadCityAssets()]);if(city){installCityAssets(blocks,city);intersectionBackdrops=Array.from({length:3},(_,i)=>createIntersectionBackdrop(city,i));cityInstalled=true;}if(loaded){if(character)robot.remove(character.group);character=loaded;robot.add(character.group);loadedCharacterId=id;}assetReady=true;return true;}
+ try{const [loaded,city]=await Promise.all([loadedCharacterId===id?Promise.resolve(null):loadCharacter(id,globalThis.RUNNER_MODEL_URL),cityInstalled?Promise.resolve(null):loadCityAssets()]);if(city){installCityAssets(blocks,city);intersectionBackdrops=Array.from({length:intersectionTimes.length},(_,i)=>createIntersectionBackdrop(city,i));cityInstalled=true;}if(loaded){if(character)robot.remove(character.group);character=loaded;robot.add(character.group);loadedCharacterId=id;}assetReady=true;return true;}
  catch(error){console.error('Character loading failed',error);assetReady=false;return false;}
  finally{$('start').disabled=false;$('quiz-back').disabled=false;}
 }
@@ -80,8 +80,10 @@ for(const side of [-1,1]){box(finish,side*4.9,2.35,5.75,.18,4.65,.18,terminalSte
 const signHalo=new T.Sprite(new T.SpriteMaterial({map:glowTexture,color:'#ff76ba',transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,opacity:.32}));signHalo.position.set(0,7.2,2.30);signHalo.scale.set(13.6,3.8,1);finish.add(signHalo);
 sign(finish,['OpenScaler Day','Conference'],0,7.2,2.4,10.6,2.1,'#fff8fd');
 scene.add(finish);finish.visible=false;
-let nextIntersection=0;const intersectionTimes=[20,46,70];
-let state='ready',time=0,distance=0,lane=0,px=0,lateralSpeed=0,height=0,velocity=0,coyoteRemaining=0,score=0,lives=1,nextSpawn=0,objects=[],coinFlash=0,rowCount=0,lastLaneTraffic=[-100,-100,-100];const duration=90,laneWidth=3.6,coyoteTime=.12,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const duration = 72;
+const intersectionTimes = [16, 50];
+let nextIntersection = 0;
+let state='ready',time=0,distance=0,lane=0,px=0,lateralSpeed=0,height=0,velocity=0,coyoteRemaining=0,score=0,lives=1,nextSpawn=0,objects=[],coinFlash=0,rowCount=0,lastLaneTraffic=[-100,-100,-100];const laneWidth=3.6,coyoteTime=.12,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const inkRenderer=createInkRenderer(renderer,scene,camera);
 function resize(){let r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(camera.aspect<1?30:27))/Math.min(1,camera.aspect)));camera.updateProjectionMatrix();inkRenderer.resize()}addEventListener('resize',resize);resize();
 function grounded(){return velocity<=0 && (height<=.001 || !!onVehicleRoof(px,height,objects));}
@@ -266,10 +268,10 @@ function addRowVehicle(l,bus,z=-135,preferredSpeed=null){
  return vehicle;
 }
 // Traffic builds throughout the run, leaving a short clear stretch at the finish.
-function trafficPhase(t){if(t<18)return {interval:1.65,doubleEvery:3};if(t<45)return {interval:1.35,doubleEvery:2};if(t<70)return {interval:1.05,doubleEvery:3};return {interval:.8,doubleEvery:3};}
+function trafficPhase(t){if(t<14.4)return {interval:1.65,doubleEvery:3};if(t<36)return {interval:1.35,doubleEvery:2};if(t<56)return {interval:1.05,doubleEvery:3};return {interval:.8,doubleEvery:3};}
 function spawnRow(){
  rowCount++;const first=Math.floor(Math.random()*3)-1,lanes=[first,...[-1,0,1].filter(n=>n!==first)].sort((a,b)=>lastLaneTraffic[a+1]-lastLaneTraffic[b+1]),bus=Math.random()<.4;
- const makePair=bus&&time>8&&time<76&&rowCount%3===0;let host,l;
+ const makePair=bus&&time>6.4&&time<61&&rowCount%3===0;let host,l;
  for(const candidate of lanes){host=addRowVehicle(candidate,bus,-135,makePair?1.5:null);if(host){l=candidate;lastLaneTraffic[l+1]=time;break;}}
  let blocked=host?[l]:[],phase=trafficPhase(time);
  if(phase.doubleEvery&&rowCount%phase.doubleEvery===0)for(const candidate of lanes){if(blocked.includes(candidate))continue;if(addRowVehicle(candidate,false)){blocked.push(candidate);lastLaneTraffic[candidate+1]=time;break;}}
@@ -299,9 +301,15 @@ function update(dt){
  for(let o of objects){o.mesh.position.z=o.z;o.mesh.position.x=o.x;if(o.type!=='coin')for(const wheel of o.mesh.userData.wheels)wheel.rotation.x+=(o.type==='cross'?speed*9/19:(o.relativeSpeed||0))*dt/.35;if(o.type==='coin'){o.mesh.rotation.y+=dt*3;if(Math.abs(o.z)<1&&Math.abs(px-o.x)<.9&&height<=o.h+.3 && height+1.6>=o.h-.3){score++;coinFlash=.25;coinBurst(o.x,o.h,o.z);o.remove=true;o.mesh.visible=false;sound.coin();}}}
  objects=objects.filter(o=>{if(o.remove||o.z>(o.type==='cross'?25:12)){o.mesh.visible=false;return false}return true});
  if(nextIntersection<intersectionTimes.length&&time>=intersectionTimes[nextIntersection]){if(spawnIntersection())nextIntersection++;}
- nextSpawn-=dt;if(nextSpawn<=0&&time<83){spawnRow();nextSpawn=trafficPhase(time).interval;}
+ nextSpawn-=dt;if(nextSpawn<=0&&time<duration-7){spawnRow();nextSpawn=trafficPhase(time).interval;}
  for(let m of marks){m.position.z+=step;if(m.position.z>12)m.position.z-=216}for(let b of blocks){b.position.z+=step;if(b.position.z>25)b.position.z-=240;b.userData.surface.visible=!intersections.some(m=>m.group.visible&&Math.abs(b.position.z-m.z)<14);if(b.userData.cityObjects)b.userData.cityObjects.visible=!intersections.some(m=>m.group.visible&&Math.abs(b.position.z-m.z)<23);}asphalt.offset.y-=step/220*45;coinFlash=Math.max(0,coinFlash-dt);
- if(time>82){finish.visible=true;finish.position.z=-Math.max(24,(90-time)*speed+24)}if(time>=90)end(true);sync();
+ const remaining = duration - time;
+ if (remaining < 8) {
+  finish.visible = true;
+  finish.position.z = -Math.max(24, remaining * speed + 24);
+ }
+ if (remaining <= 0) end(true);
+ sync();
 }
 function animate(dt,clock){
  for(const p of sparks){if(!p.sprite.visible)continue;p.age+=dt;if(p.age>=p.life){p.sprite.visible=false;continue;}p.sprite.position.x+=p.vx*dt;p.sprite.position.y+=p.vy*dt;p.sprite.position.z+=p.vz*dt;p.sprite.material.opacity=.9*(1-p.age/p.life);const size=.32*(1+p.age);p.sprite.scale.set(size,size,1);}
