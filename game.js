@@ -206,21 +206,17 @@ function pollGamepads() {
 
  const connected = new Set();
  let steer = 0;
- let upPressed = false;
  let aPressed = false;
  for (const pad of pads) {
   if (!pad || pad.connected === false) continue;
   connected.add(pad.index);
-  const previous = gamepadState.get(pad.index) ?? { x: 0, up: false, a: false };
+  const previous = gamepadState.get(pad.index) ?? { x: 0, a: false };
   const x = pad.axes[0] ?? 0;
-  const y = pad.axes[1] ?? 0;
   const side = x > .55 ? 1 : x < -.55 ? -1 : Math.abs(x) < .35 ? 0 : previous.x;
-  const up = y < (previous.up ? -.35 : -.55);
   const a = Boolean(pad.buttons[0]?.pressed);
   if (side && side !== previous.x && !steer) steer = side;
-  upPressed ||= up && !previous.up;
   aPressed ||= a && !previous.a;
-  gamepadState.set(pad.index, { x: side, up, a });
+  gamepadState.set(pad.index, { x: side, a });
  }
 
  for (const index of gamepadState.keys()) {
@@ -230,7 +226,7 @@ function pollGamepads() {
  if (document.hidden) return;
  if (state === 'playing' || state === 'paused') {
   if (steer) move(steer);
-  if (upPressed || aPressed) jump();
+  if (aPressed) jump();
  } else if (aPressed) {
   const start = $('start');
   if (!start.disabled && !start.hidden && !$('modal').hidden) start.click();
