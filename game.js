@@ -20,12 +20,53 @@ for(const [x,y,z,w] of [[-40,42,-170,48],[42,55,-185,58]]){const cloud=new T.Spr
 const skyMap=texture(512,256,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#999cc9');g.addColorStop(.48,'#e5dcf7');g.addColorStop(.55,'#c9bdda');g.addColorStop(1,'#8d7e9f');c.fillStyle=g;c.fillRect(0,0,w,h)});skyMap.mapping=T.EquirectangularReflectionMapping;scene.environment=skyMap;scene.environmentIntensity=.6;
 const asphalt=texture(64,64,(c,w,h)=>{c.fillStyle='#585264';c.fillRect(0,0,w,h)});asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;asphalt.repeat.set(3,45);const roadmat=mat('#ffffff',.87,0,{map:asphalt});box(scene,0,-.28,-90,100,.25,220,concrete,false);box(scene,0,-.1,-90,12.6,.2,220,roadmat,false);
 const marks=[];for(let z=8;z>-200;z-=6)for(let x of [-1.8,1.8])marks.push(box(scene,x,.003,z,.1,.012,2.8,white,false));for(let s of [-1,1])box(scene,s*6.05,.005,-90,.09,.01,220,white,false);
-function sign(parent,text,x,y,z,w,h,color='#d9d9c5'){
- const lines=Array.isArray(text)?text:[text],width=lines.length>1?1024:512,height=lines.length>1?256:128;
- const draw=c=>{if(lines.length>1){const bg=c.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#21112f');bg.addColorStop(.55,'#4c1c42');bg.addColorStop(1,'#241329');c.fillStyle=bg;}else c.fillStyle='#24132e';c.fillRect(0,0,width,height);if(lines.length>1){c.strokeStyle='rgba(255,111,187,.55)';c.lineWidth=4;c.strokeRect(3,3,width-6,height-6);}c.font=lines.length>1?'800 78px Montserrat, Arial, sans-serif':'800 48px Montserrat, Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';lines.forEach((line,i)=>{const y=height/2+(i-(lines.length-1)/2)*90;if(lines.length>1){c.shadowColor='#ff3da2';c.shadowBlur=30;c.fillStyle='#ffb2dd';c.fillText(line,width/2,y);c.shadowBlur=9;}c.fillStyle=color;c.fillText(line,width/2,y);c.shadowBlur=0;});};
- const tx=texture(width,height,draw);
- document.fonts?.load('800 48px Montserrat').then(()=>{draw(tx.image.getContext('2d'));tx.needsUpdate=true;});
- return box(parent,x,y,z,w,h,.05,new T.MeshBasicMaterial({map:tx}),false);
+function sign(parent, text, x, y, z, w, h, color = '#d9d9c5') {
+ const lines = Array.isArray(text) ? text : [text];
+ const isConference = lines.length > 1;
+ const width = isConference ? 1024 : 512;
+ const height = isConference ? 256 : 128;
+ const font = isConference ? '700 82px Unbounded' : '800 48px Montserrat';
+
+ const draw = ctx => {
+  ctx.fillStyle = '#24132e';
+  if (isConference) {
+   const gradient = ctx.createLinearGradient(0, 0, width, height);
+   gradient.addColorStop(0, '#21112f');
+   gradient.addColorStop(.55, '#4c1c42');
+   gradient.addColorStop(1, '#241329');
+   ctx.fillStyle = gradient;
+  }
+  ctx.fillRect(0, 0, width, height);
+  if (isConference) {
+   ctx.strokeStyle = 'rgba(255,111,187,.55)';
+   ctx.lineWidth = 4;
+   ctx.strokeRect(3, 3, width - 6, height - 6);
+  }
+
+  ctx.font = font + ', Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  lines.forEach((line, index) => {
+   const lineY = height / 2 + (index - (lines.length - 1) / 2) * 90;
+   if (isConference) {
+    ctx.shadowColor = '#ff3da2';
+    ctx.shadowBlur = 30;
+    ctx.fillStyle = '#ffb2dd';
+    ctx.fillText(line, width / 2, lineY, width - 64);
+    ctx.shadowBlur = 9;
+   }
+   ctx.fillStyle = color;
+   ctx.fillText(line, width / 2, lineY, width - 64);
+   ctx.shadowBlur = 0;
+  });
+ };
+
+ const map = texture(width, height, draw);
+ document.fonts?.load(font, lines.join(' ')).then(() => {
+  draw(map.image.getContext('2d'));
+  map.needsUpdate = true;
+ }).catch(() => { /* Preserve the fallback if the font cannot be loaded. */ });
+ return box(parent, x, y, z, w, h, .05, new T.MeshBasicMaterial({ map }), false);
 }
 const blocks=[];for(let i=0;i<16;i++){const block=new T.Group(),surface=new T.Group();block.add(surface);block.userData.surface=surface;block.position.z=10-i*15;for(const side of [-1,1]){box(surface,side*8.6,-.02,0,4.6,.35,15,concrete,false);box(surface,side*6.4,.12,0,.22,.35,15,curb,false);}scene.add(block);blocks.push(block)}
 const robot=new T.Group();scene.add(robot);let character=null,assetReady=false,cityInstalled=false,intersectionBackdrops=[];
@@ -78,7 +119,7 @@ box(finish,0,4.88,4.05,10.7,.44,4.1,canopyYellow);box(finish,0,4.63,4.05,10.6,.0
 box(finish,0,4.88,6.12,10.7,.44,.13,canopyYellow,false);box(finish,0,4.63,6.14,10.7,.06,.14,canopyEdge,false);
 for(const side of [-1,1]){box(finish,side*4.9,2.35,5.75,.18,4.65,.18,terminalSteel);box(finish,side*3.4,4.57,4.4,1.5,.07,.22,terminalLight,false);}
 const signHalo=new T.Sprite(new T.SpriteMaterial({map:glowTexture,color:'#ff76ba',transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,opacity:.32}));signHalo.position.set(0,7.2,2.30);signHalo.scale.set(13.6,3.8,1);finish.add(signHalo);
-sign(finish,['OpenScaler Day','Conference'],0,7.2,2.4,10.6,2.1,'#fff8fd');
+sign(finish,['Китай AI x','Open Source'],0,7.2,2.4,10.6,2.1,'#fff8fd');
 scene.add(finish);finish.visible=false;
 const duration = 72;
 const intersectionTimes = [16, 50];
@@ -125,6 +166,8 @@ function end(win) {
  }
 
  $('modal').hidden = false;
+ $('start-logos').hidden = true;
+ $('title').classList.remove('start-title');
  $('caption').hidden = !win;
  $('caption').textContent = win ? 'Прибытие в терминал' : '';
  $('title').textContent = win ? 'ДОБРАЛСЯ' : 'ПОТРАЧЕНО';
@@ -159,6 +202,8 @@ function drawPairQR(url){const qr=qrcode(0,'M');qr.addData(url);qr.make();const 
 let displaySecret;try{displaySecret=sessionStorage.getItem('runner-display-secret');}catch{}if(!/^[a-f0-9]{48}$/.test(displaySecret||'')){displaySecret=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');try{sessionStorage.setItem('runner-display-secret',displaySecret);}catch{}}
 async function beginPair(){
  $('finish-coin-rain').replaceChildren();
+ $('start-logos').hidden = false;
+ $('title').classList.add('start-title');
  const version=++pairVersion;runToken=null;registration={alias:'',character:''};
  $('modal').hidden=false;$('result').hidden=true;$('caption').hidden=true;$('quiz').hidden=false;$('save-status').hidden=true;$('save-retry').hidden=true;$('quiz-error').hidden=true;
  $('telegram').hidden=true;$('quiz-label').hidden=true;$('quiz-options').hidden=true;$('quiz-character').hidden=true;$('quiz-back').hidden=true;$('start').hidden=true;
@@ -166,7 +211,7 @@ async function beginPair(){
  const url='https://t.me/OPENSCALERDAY_bot?start=run';drawPairQR(url);$('pair-qr').hidden=false;$('pair-link').href=url;$('pair-link').hidden=false;
  try{const response=await fetch(resultEndpoint+'/api/display/register',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});if(version!==pairVersion)return;if(!response.ok)throw new Error(response.status===409?'occupied':'unavailable');
  let delivered=false;
- async function poll(){if(version!==pairVersion)return;try{const response=await fetch(resultEndpoint+'/api/display/status',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});const data=await response.json();if(!response.ok)throw Error();if(version!==pairVersion)return;if(data.status==='expired')return;if(!delivered&&data.status==='ready'&&data.alias&&data.character&&data.token){delivered=true;registration={alias:data.alias,character:data.character};runToken=data.token;await initialScene;if(version!==pairVersion)return;$('pair-qr').hidden=true;$('pair-link').hidden=true;$('quiz-step').textContent='Всё готово';$('title').classList.add('quiz-title');$('title').textContent='Робот готов к забегу';$('quiz-hint').textContent='@'+data.alias;$('quiz-character').textContent=getCharacter(data.character).name;$('quiz-character').hidden=false;$('start').hidden=false;$('start').disabled=true;$('start').textContent='Загружаем робота…';if(await prepareCharacter(data.character))$('start').textContent='Начать забег';else{$('start').textContent='Повторить загрузку';$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;}}}catch{}if(version===pairVersion)setTimeout(poll,delivered?15000:1400);}
+ async function poll(){if(version!==pairVersion)return;try{const response=await fetch(resultEndpoint+'/api/display/status',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});const data=await response.json();if(!response.ok)throw Error();if(version!==pairVersion)return;if(data.status==='expired')return;if(!delivered&&data.status==='ready'&&data.alias&&data.character&&data.token){delivered=true;registration={alias:data.alias,character:data.character};runToken=data.token;await initialScene;if(version!==pairVersion)return;$('pair-qr').hidden=true;$('pair-link').hidden=true;$('quiz-step').textContent='Всё готово';$('start-logos').hidden=true;$('title').classList.remove('start-title');$('title').classList.add('quiz-title');$('title').textContent='Робот готов к забегу';$('quiz-hint').textContent='@'+data.alias;$('quiz-character').textContent=getCharacter(data.character).name;$('quiz-character').hidden=false;$('start').hidden=false;$('start').disabled=true;$('start').textContent='Загружаем робота…';if(await prepareCharacter(data.character))$('start').textContent='Начать забег';else{$('start').textContent='Повторить загрузку';$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;}}}catch{}if(version===pairVersion)setTimeout(poll,delivered?15000:1400);}
  poll();
  }catch(error){if(version!==pairVersion)return;setTimeout(()=>{if(version===pairVersion)beginPair();},3000);}
 }
