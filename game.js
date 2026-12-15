@@ -242,27 +242,6 @@ canvas.addEventListener('touchend',e=>{const point=matchingTouch(e.changedTouche
 canvas.addEventListener('touchcancel',e=>{if(matchingTouch(e.changedTouches))touch=null;},{passive:true});
 // Use press edges so a held stick or button acts once.
 const gamepadState = new Map();
-let selectedGamepadButton = null;
-
-function clearGamepadSelection() {
- if (!selectedGamepadButton) return;
- selectedGamepadButton.removeAttribute('data-gamepad-selected');
- selectedGamepadButton = null;
-}
-
-function isGamepadButtonAvailable(button) {
- return button?.matches('button[data-gamepad-a]:not(:disabled)') && !button.closest('[hidden]');
-}
-
-function selectGamepadButton(direction) {
- const buttons = [...document.querySelectorAll('button[data-gamepad-a]')]
-  .filter(isGamepadButtonAvailable);
- const index = buttons.indexOf(selectedGamepadButton);
- const next = index < 0 && direction < 0 ? buttons.length - 1 : index + direction;
- clearGamepadSelection();
- selectedGamepadButton = buttons[next] ?? null;
- selectedGamepadButton?.setAttribute('data-gamepad-selected', '');
-}
 
 function pollGamepads() {
  let pads;
@@ -274,20 +253,17 @@ function pollGamepads() {
 
  const connected = new Set();
  let steer = 0;
- let menuDirection = 0;
  let aPressed = false;
  for (const pad of pads) {
   if (!pad || pad.connected === false) continue;
   connected.add(pad.index);
-  const previous = gamepadState.get(pad.index) ?? { x: 0, a: false, menu: 0 };
+  const previous = gamepadState.get(pad.index) ?? { x: 0, a: false };
   const x = pad.axes[0] ?? 0;
   const side = x > .55 ? 1 : x < -.55 ? -1 : Math.abs(x) < .35 ? 0 : previous.x;
   const a = Boolean(pad.buttons[0]?.pressed);
-  const menu = pad.buttons[12]?.pressed ? -1 : pad.buttons[13]?.pressed ? 1 : 0;
-  if (menu && menu !== previous.menu && !menuDirection) menuDirection = menu;
   if (side && side !== previous.x && !steer) steer = side;
   aPressed ||= a && !previous.a;
-  gamepadState.set(pad.index, { x: side, a, menu });
+  gamepadState.set(pad.index, { x: side, a });
  }
 
  for (const index of gamepadState.keys()) {
@@ -295,26 +271,15 @@ function pollGamepads() {
  }
 
  if (document.hidden) return;
- if (!isGamepadButtonAvailable(selectedGamepadButton)) clearGamepadSelection();
- if (menuDirection) selectGamepadButton(menuDirection);
- if (state === 'playing' && steer) {
-  clearGamepadSelection();
-  move(steer);
+ if (state === 'playing') {
+  if (steer) move(steer);
+  if (aPressed) jump();
+  return;
  }
- if (!aPressed) return;
 
- const focused = document.activeElement;
- const selected = selectedGamepadButton ||
-  (isGamepadButtonAvailable(focused) && focused.matches(':focus-visible') ? focused : null);
- if (selected) {
-  clearGamepadSelection();
-  selected.click();
- } else if (state === 'playing' || state === 'paused') {
-  jump();
- } else {
-  const start = $('start');
-  if (isGamepadButtonAvailable(start)) start.click();
- }
+ if (!aPressed || state === 'paused') return;
+ const start = $('start');
+ if (!start.disabled && !start.hidden && !$('modal').hidden) start.click();
 }
 
 // Reserve the intersection before it appears instead of removing traffic already on screen.
