@@ -128,7 +128,7 @@ let state='ready',time=0,distance=0,lane=0,px=0,lateralSpeed=0,height=0,velocity
 const inkRenderer=createInkRenderer(renderer,scene,camera);
 function resize(){let r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(camera.aspect<1?30:27))/Math.min(1,camera.aspect)));camera.updateProjectionMatrix();inkRenderer.resize()}addEventListener('resize',resize);resize();
 function grounded(){return velocity<=0 && (height<=.001 || !!onVehicleRoof(px,height,objects));}
-function reset(){if(!assetReady){prepareCharacter();return;}for(let o of objects)o.mesh.visible=false;objects=[];state='playing';document.body?.classList?.remove('game-won');time=0;distance=0;lane=0;px=0;lateralSpeed=0;height=0;velocity=0;coyoteRemaining=0;score=0;lives=1;nextSpawn=.7;rowCount=0;lastLaneTraffic=[-100,-100,-100];impactPlane=null;for(const p of sparks)p.sprite.visible=false;for(const m of intersections)scene.remove(m.group);intersections.length=0;for(const b of blocks){b.visible=true;b.userData.surface.visible=true;if(b.userData.cityObjects)b.userData.cityObjects.visible=true;}nextIntersection=0;finish.visible=false;robot.visible=true;robot.position.set(0,0,0);robot.rotation.set(0,Math.PI,0);$('modal').hidden=true;$('result').hidden=true;$('pause').textContent='Пауза';sound.start({restart:true});sync()}
+function reset(){if(!assetReady){prepareCharacter();return;}for(let o of objects)o.mesh.visible=false;objects=[];state='playing';document.body?.classList?.remove('game-won');time=0;distance=0;lane=0;px=0;lateralSpeed=0;height=0;velocity=0;coyoteRemaining=0;score=0;lives=1;nextSpawn=.7;rowCount=0;lastLaneTraffic=[-100,-100,-100];impactPlane=null;for(const p of sparks)p.sprite.visible=false;for(const m of intersections)scene.remove(m.group);intersections.length=0;for(const b of blocks){b.visible=true;b.userData.surface.visible=true;if(b.userData.cityObjects)b.userData.cityObjects.visible=true;}nextIntersection=0;finish.visible=false;robot.visible=true;robot.position.set(0,0,0);robot.rotation.set(0,Math.PI,0);$('modal').hidden=true;$('result').hidden=true;$('pause-label').textContent='Пауза';sound.start({restart:true});sync()}
 const FINISH_BONUS = 50;
 
 function celebrateFinish() {
@@ -166,7 +166,7 @@ function end(win) {
  }
 
  $('modal').hidden = false;
- $('start-logos').hidden = true;
+ $('start-footer').hidden = true;
  $('title').classList.remove('start-title');
  $('caption').hidden = !win;
  $('caption').textContent = win ? 'Прибытие в терминал' : '';
@@ -174,7 +174,7 @@ function end(win) {
  $('result-coins').textContent = score;
  $('result').hidden = false;
  $('finish-bonus').hidden = !win;
- $('start').textContent = 'Новый забег';
+ $('start-label').textContent = 'Новый забег';
  $('quiz').hidden = true;
  $('quiz-back').hidden = true;
  submitResult();
@@ -194,7 +194,7 @@ function advanceLane(dt){
  if(Math.abs(destination-next)<.003&&Math.abs(lateralSpeed)<.035){next=destination;lateralSpeed=0;}
  px=next;
 }
-function togglePause(){if(state==='playing'){state='paused';sound.pause();$('pause').textContent='Продолжить'}else if(state==='paused'){state='playing';sound.start();$('pause').textContent='Пауза'}}
+function togglePause(){if(state==='playing'){state='paused';sound.pause();$('pause-label').textContent='Продолжить'}else if(state==='paused'){state='playing';sound.start();$('pause-label').textContent='Пауза'}}
 // Registration stays in memory until the run's result is saved.
 const resultEndpoint='https://openscaler-run-results-26.timurfazullin.chatgpt.site';
 let registration={alias:'',character:''},resultVersion=0,pendingResult=null,runToken=null,pairVersion=0;
@@ -202,7 +202,7 @@ function drawPairQR(url){const qr=qrcode(0,'M');qr.addData(url);qr.make();const 
 let displaySecret;try{displaySecret=sessionStorage.getItem('runner-display-secret');}catch{}if(!/^[a-f0-9]{48}$/.test(displaySecret||'')){displaySecret=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');try{sessionStorage.setItem('runner-display-secret',displaySecret);}catch{}}
 async function beginPair(){
  $('finish-coin-rain').replaceChildren();
- $('start-logos').hidden = false;
+ $('start-footer').hidden = false;
  $('title').classList.add('start-title');
  const version=++pairVersion;runToken=null;registration={alias:'',character:''};
  $('modal').hidden=false;$('result').hidden=true;$('caption').hidden=true;$('quiz').hidden=false;$('save-status').hidden=true;$('save-retry').hidden=true;$('quiz-error').hidden=true;
@@ -211,13 +211,13 @@ async function beginPair(){
  const url='https://t.me/OPENSCALERDAY_bot?start=run';drawPairQR(url);$('pair-qr').hidden=false;$('pair-link').href=url;$('pair-link').hidden=false;
  try{const response=await fetch(resultEndpoint+'/api/display/register',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});if(version!==pairVersion)return;if(!response.ok)throw new Error(response.status===409?'occupied':'unavailable');
  let delivered=false;
- async function poll(){if(version!==pairVersion)return;try{const response=await fetch(resultEndpoint+'/api/display/status',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});const data=await response.json();if(!response.ok)throw Error();if(version!==pairVersion)return;if(data.status==='expired')return;if(!delivered&&data.status==='ready'&&data.alias&&data.character&&data.token){delivered=true;registration={alias:data.alias,character:data.character};runToken=data.token;await initialScene;if(version!==pairVersion)return;$('pair-qr').hidden=true;$('pair-link').hidden=true;$('quiz-step').textContent='Всё готово';$('start-logos').hidden=true;$('title').classList.remove('start-title');$('title').classList.add('quiz-title');$('title').textContent='Робот готов к забегу';$('quiz-hint').textContent='@'+data.alias;$('quiz-character').textContent=getCharacter(data.character).name;$('quiz-character').hidden=false;$('start').hidden=false;$('start').disabled=true;$('start').textContent='Загружаем робота…';if(await prepareCharacter(data.character))$('start').textContent='Начать забег';else{$('start').textContent='Повторить загрузку';$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;}}}catch{}if(version===pairVersion)setTimeout(poll,delivered?15000:1400);}
+ async function poll(){if(version!==pairVersion)return;try{const response=await fetch(resultEndpoint+'/api/display/status',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});const data=await response.json();if(!response.ok)throw Error();if(version!==pairVersion)return;if(data.status==='expired')return;if(!delivered&&data.status==='ready'&&data.alias&&data.character&&data.token){delivered=true;registration={alias:data.alias,character:data.character};runToken=data.token;await initialScene;if(version!==pairVersion)return;$('pair-qr').hidden=true;$('pair-link').hidden=true;$('quiz-step').textContent='Всё готово';$('start-footer').hidden=true;$('title').classList.remove('start-title');$('title').classList.add('quiz-title');$('title').textContent='Робот готов к забегу';$('quiz-hint').textContent='@'+data.alias;$('quiz-character').textContent=getCharacter(data.character).name;$('quiz-character').hidden=false;$('start').hidden=false;$('start').disabled=true;$('start-label').textContent='Загружаем робота…';if(await prepareCharacter(data.character))$('start-label').textContent='Начать забег';else{$('start-label').textContent='Повторить загрузку';$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;}}}catch{}if(version===pairVersion)setTimeout(poll,delivered?15000:1400);}
  poll();
  }catch(error){if(version!==pairVersion)return;setTimeout(()=>{if(version===pairVersion)beginPair();},3000);}
 }
 async function advanceQuiz(){
  if(state==='won'||state==='lost'){resultVersion++;pendingResult=null;runToken=null;state='ready';sound.pause();for(const o of objects)o.mesh.visible=false;objects=[];for(const m of intersections)scene.remove(m.group);intersections.length=0;for(const b of blocks){b.visible=true;b.userData.surface.visible=true;if(b.userData.cityObjects)b.userData.cityObjects.visible=true;}for(const p of sparks)p.sprite.visible=false;finish.visible=false;time=distance=lane=px=lateralSpeed=height=velocity=score=0;robot.position.set(0,0,0);impactPlane=null;document.body.classList.remove('game-won');beginPair();return;}
- if(!runToken){beginPair();return;}if(!assetReady||loadedCharacterId!==registration.character){$('start').textContent='Загружаем робота…';if(!await prepareCharacter(registration.character)){$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;$('start').textContent='Повторить загрузку';return;}}
+ if(!runToken){beginPair();return;}if(!assetReady||loadedCharacterId!==registration.character){$('start-label').textContent='Загружаем робота…';if(!await prepareCharacter(registration.character)){$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;$('start-label').textContent='Повторить загрузку';return;}}
  sound.init();if(sound.ctx?.state==='suspended')sound.ctx.resume();reset();
 }
 async function submitResult(){
@@ -232,7 +232,7 @@ async function submitResult(){
  }catch(error){if(version!==resultVersion)return;$('save-status').textContent='Не удалось подтвердить отправку результата. Проверь соединение и попробуй ещё раз.';$('save-status').hidden=false;$('save-retry').hidden=false;}
 }
 $('save-retry').onclick=submitResult;$('start').onclick=advanceQuiz;$('pause').onclick=togglePause;
-$('mute').onclick=()=>{const muted=sound.toggle();$('mute').textContent=muted?'Звук: выкл.':'Звук: вкл.';$('mute').setAttribute('aria-pressed',String(muted));};$('volume').oninput=e=>sound.setVolume(Number(e.target.value)/100);
+$('mute').onclick=()=>{const muted=sound.toggle();$('mute-label').textContent=muted?'Звук: выкл.':'Звук: вкл.';$('mute').setAttribute('aria-pressed',String(muted));};$('volume').oninput=e=>sound.setVolume(Number(e.target.value)/100);
 addEventListener('keydown',e=>{if(e.target?.matches?.('input'))return;if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.code==='KeyA'||e.key==='ArrowLeft')move(-1);if(e.code==='KeyD'||e.key==='ArrowRight')move(1);if(e.code==='Space'||e.key==='ArrowUp')jump();if(e.code==='KeyP')togglePause()});document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='playing')togglePause();else sound.pauseMusic();}else if(state==='lost'||state==='won')sound.resumeMusic();});let touch=null;
 function matchingTouch(list){return touch&&Array.from(list).find(t=>t.identifier===touch.id);}
 function steerTouch(point){if(!touch||touch.used||!point)return;const dx=point.clientX-touch.x,dy=point.clientY-touch.y;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;touch.used=true;if(Math.abs(dx)>Math.abs(dy))move(Math.sign(dx));else if(dy<0)jump();}
@@ -242,6 +242,27 @@ canvas.addEventListener('touchend',e=>{const point=matchingTouch(e.changedTouche
 canvas.addEventListener('touchcancel',e=>{if(matchingTouch(e.changedTouches))touch=null;},{passive:true});
 // Use press edges so a held stick or button acts once.
 const gamepadState = new Map();
+let selectedGamepadButton = null;
+
+function clearGamepadSelection() {
+ if (!selectedGamepadButton) return;
+ selectedGamepadButton.removeAttribute('data-gamepad-selected');
+ selectedGamepadButton = null;
+}
+
+function isGamepadButtonAvailable(button) {
+ return button?.matches('button[data-gamepad-a]:not(:disabled)') && !button.closest('[hidden]');
+}
+
+function selectGamepadButton(direction) {
+ const buttons = [...document.querySelectorAll('button[data-gamepad-a]')]
+  .filter(isGamepadButtonAvailable);
+ const index = buttons.indexOf(selectedGamepadButton);
+ const next = index < 0 && direction < 0 ? buttons.length - 1 : index + direction;
+ clearGamepadSelection();
+ selectedGamepadButton = buttons[next] ?? null;
+ selectedGamepadButton?.setAttribute('data-gamepad-selected', '');
+}
 
 function pollGamepads() {
  let pads;
@@ -253,17 +274,20 @@ function pollGamepads() {
 
  const connected = new Set();
  let steer = 0;
+ let menuDirection = 0;
  let aPressed = false;
  for (const pad of pads) {
   if (!pad || pad.connected === false) continue;
   connected.add(pad.index);
-  const previous = gamepadState.get(pad.index) ?? { x: 0, a: false };
+  const previous = gamepadState.get(pad.index) ?? { x: 0, a: false, menu: 0 };
   const x = pad.axes[0] ?? 0;
   const side = x > .55 ? 1 : x < -.55 ? -1 : Math.abs(x) < .35 ? 0 : previous.x;
   const a = Boolean(pad.buttons[0]?.pressed);
+  const menu = pad.buttons[12]?.pressed ? -1 : pad.buttons[13]?.pressed ? 1 : 0;
+  if (menu && menu !== previous.menu && !menuDirection) menuDirection = menu;
   if (side && side !== previous.x && !steer) steer = side;
   aPressed ||= a && !previous.a;
-  gamepadState.set(pad.index, { x: side, a });
+  gamepadState.set(pad.index, { x: side, a, menu });
  }
 
  for (const index of gamepadState.keys()) {
@@ -271,12 +295,25 @@ function pollGamepads() {
  }
 
  if (document.hidden) return;
- if (state === 'playing' || state === 'paused') {
-  if (steer) move(steer);
-  if (aPressed) jump();
- } else if (aPressed) {
+ if (!isGamepadButtonAvailable(selectedGamepadButton)) clearGamepadSelection();
+ if (menuDirection) selectGamepadButton(menuDirection);
+ if (state === 'playing' && steer) {
+  clearGamepadSelection();
+  move(steer);
+ }
+ if (!aPressed) return;
+
+ const focused = document.activeElement;
+ const selected = selectedGamepadButton ||
+  (isGamepadButtonAvailable(focused) && focused.matches(':focus-visible') ? focused : null);
+ if (selected) {
+  clearGamepadSelection();
+  selected.click();
+ } else if (state === 'playing' || state === 'paused') {
+  jump();
+ } else {
   const start = $('start');
-  if (!start.disabled && !start.hidden && !$('modal').hidden) start.click();
+  if (isGamepadButtonAvailable(start)) start.click();
  }
 }
 

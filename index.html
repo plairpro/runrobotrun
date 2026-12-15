@@ -99,6 +99,41 @@ button{border:2px solid var(--ink);border-radius:14px;box-shadow:3px 4px 0 var(-
   letter-spacing:-.05em;
   line-height:1.15;
 }
+.gamepad-a {
+  display:inline-grid;
+  place-items:center;
+  width:1.55em;
+  height:1.55em;
+  flex:none;
+  border:1.5px solid currentColor;
+  border-radius:50%;
+  font-size:.85em;
+  font-weight:800;
+  line-height:1;
+}
+button[data-gamepad-a] .gamepad-a {
+  margin-right:.45em;
+  vertical-align:middle;
+}
+button[data-gamepad-selected] {
+  outline:3px solid #d6b4ff;
+  outline-offset:3px;
+}
+.start-controls {
+  display:grid;
+  gap:6px;
+  margin:12px 0 0;
+  color:#e7d8f6;
+  font-size:12px;
+  line-height:1.35;
+}
+.start-controls div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.start-controls dd {margin:0;font-weight:800;text-align:right}
 .start-logos {
   display:flex;
   align-items:center;
@@ -121,14 +156,21 @@ button{border:2px solid var(--ink);border-radius:14px;box-shadow:3px 4px 0 var(-
 }
 .pair-qr{display:block;width:190px;height:190px;max-width:100%;background:white;border-radius:8px;margin:0 0 14px;image-rendering:pixelated}.pair-link{display:inline-block;color:#edc9ff;margin:0 0 15px;font-weight:700}.pair-link[hidden]{display:none}</style></head><body><main>
 <div class="viewport"><canvas id="game" aria-label="Мультяшный городской раннер"></canvas></div>
-<div class="topbar"><div class="hud" id="hud" hidden><div class="stats"><div class="stat"><svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="7" r="1.25" fill="#ae2677"/><path d="M12 10v7" fill="none" stroke="#ae2677" stroke-linecap="round" stroke-width="2.2"/></svg><b id="coins">0</b></div></div><button id="pause" aria-label="Пауза или продолжение игры">Пауза</button></div></div>
+<div class="topbar"><div class="hud" id="hud" hidden><div class="stats"><div class="stat"><svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="7" r="1.25" fill="#ae2677"/><path d="M12 10v7" fill="none" stroke="#ae2677" stroke-linecap="round" stroke-width="2.2"/></svg><b id="coins">0</b></div></div><button id="pause" aria-label="Пауза или продолжение игры" data-gamepad-a><span class="gamepad-a" aria-hidden="true">A</span><span id="pause-label">Пауза</span></button></div></div>
 <div class="route" id="route" hidden>До терминала<progress id="progress" max="72" value="0" aria-label="Пройденная часть маршрута"></progress></div>
 <div id="finish-coin-rain" class="finish-coin-rain" aria-hidden="true"></div>
-<div class="modal" id="modal"><section class="dialog"><div id="caption" hidden></div><h1 id="title" class="start-title">Беги, робот, беги!</h1><div id="result" class="result-score" aria-label="Собрано монет" hidden><svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="7" r="1.25" fill="#ae2677"/><path d="M12 10v7" fill="none" stroke="#ae2677" stroke-linecap="round" stroke-width="2.2"/></svg><b id="result-coins">0</b><span class="finish-bonus" id="finish-bonus" hidden></span></div><div id="quiz" hidden><a id="pair-link" class="pair-link" target="_blank" rel="noopener noreferrer" aria-label="Войти через Telegram" hidden><canvas id="pair-qr" class="pair-qr" aria-label="QR-код для входа через Telegram" hidden></canvas></a><span class="quiz-step" id="quiz-step"></span><label class="quiz-label" id="quiz-label" for="telegram"></label><input class="quiz-input" id="telegram" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="33" placeholder="@username"><div class="quiz-options" id="quiz-options" hidden></div><p class="quiz-hint" id="quiz-hint"></p><p class="quiz-error" id="quiz-error" role="alert" hidden></p><div class="quiz-character" id="quiz-character" hidden></div></div><button id="start" disabled>Загрузка персонажа…</button><button class="quiz-back" id="quiz-back" hidden>Назад</button><p class="quiz-error" id="save-status" role="status" hidden></p><button class="quiz-back" id="save-retry" hidden>Повторить отправку</button>
-<div class="start-logos" id="start-logos">
+<div class="modal" id="modal"><section class="dialog"><div id="caption" hidden></div><h1 id="title" class="start-title">Беги, робот, беги!</h1><div id="result" class="result-score" aria-label="Собрано монет" hidden><svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="7" r="1.25" fill="#ae2677"/><path d="M12 10v7" fill="none" stroke="#ae2677" stroke-linecap="round" stroke-width="2.2"/></svg><b id="result-coins">0</b><span class="finish-bonus" id="finish-bonus" hidden></span></div><div id="quiz" hidden><a id="pair-link" class="pair-link" target="_blank" rel="noopener noreferrer" aria-label="Войти через Telegram" hidden><canvas id="pair-qr" class="pair-qr" aria-label="QR-код для входа через Telegram" hidden></canvas></a><span class="quiz-step" id="quiz-step"></span><label class="quiz-label" id="quiz-label" for="telegram"></label><input class="quiz-input" id="telegram" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="33" placeholder="@username"><div class="quiz-options" id="quiz-options" hidden></div><p class="quiz-hint" id="quiz-hint"></p><p class="quiz-error" id="quiz-error" role="alert" hidden></p><div class="quiz-character" id="quiz-character" hidden></div></div><button id="start" disabled data-gamepad-a><span class="gamepad-a" aria-hidden="true">A</span><span id="start-label">Загрузка персонажа…</span></button><button class="quiz-back" id="quiz-back" hidden data-gamepad-a><span class="gamepad-a" aria-hidden="true">A</span><span id="quiz-back-label">Назад</span></button><p class="quiz-error" id="save-status" role="status" hidden></p><button class="quiz-back" id="save-retry" hidden data-gamepad-a><span class="gamepad-a" aria-hidden="true">A</span><span id="save-retry-label">Повторить отправку</span></button>
+<div id="start-footer">
+  <dl class="start-controls" aria-label="Управление геймпадом">
+    <div><dt>Прыжок</dt><dd><span class="gamepad-a">A</span></dd></div>
+    <div><dt>Влево и вправо</dt><dd>Стик геймпада</dd></div>
+    <div><dt>Выбор кнопки</dt><dd>Крестовина</dd></div>
+  </dl>
+  <div class="start-logos">
   <img src="./assets/logos/openscaler.png" alt="OpenScaler" width="197" height="51">
   <img src="./assets/logos/innopolis-university.png" alt="Университет Иннополис" width="318" height="98">
+  </div>
 </div>
 </section></div>
-<div class="bottom"><div class="audio-controls"><button id="mute" aria-pressed="false">Звук: вкл.</button><input id="volume" aria-label="Громкость звука" type="range" min="0" max="100" value="55"></div></div>
-</main><noscript>Для игры включите JavaScript.</noscript><script type="module" src="game.js?v=18"></script></body></html>
+<div class="bottom"><div class="audio-controls"><button id="mute" aria-pressed="false" data-gamepad-a><span class="gamepad-a" aria-hidden="true">A</span><span id="mute-label">Звук: вкл.</span></button><input id="volume" aria-label="Громкость звука" type="range" min="0" max="100" value="55"></div></div>
+</main><noscript>Для игры включите JavaScript.</noscript><script type="module" src="game.js?v=19"></script></body></html>
