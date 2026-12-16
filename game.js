@@ -1,9 +1,7 @@
-import qrcode from './vendor/qrcode.js';
 import * as T from './vendor/three.module.js';
 import {sweepVehicle,onVehicleRoof,impactPlaneFor} from './physics.js';
 import {CityAudio} from './audio.js';
-import {loadCharacter} from './character.js?v=3';
-import {DEFAULT_CHARACTER_ID, getCharacter} from './characters.js?v=3';
+import {loadCharacter} from './character.js?v=4';
 import {createInkRenderer} from './toon.js';
 import {loadCityAssets,installCityAssets,createIntersectionBackdrop} from './city.js';
 const sound=new CityAudio();
@@ -21,15 +19,14 @@ const skyMap=texture(512,256,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g
 const asphalt=texture(64,64,(c,w,h)=>{c.fillStyle='#585264';c.fillRect(0,0,w,h)});asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;asphalt.repeat.set(3,45);const roadmat=mat('#ffffff',.87,0,{map:asphalt});box(scene,0,-.28,-90,100,.25,220,concrete,false);box(scene,0,-.1,-90,12.6,.2,220,roadmat,false);
 const marks=[];for(let z=8;z>-200;z-=6)for(let x of [-1.8,1.8])marks.push(box(scene,x,.003,z,.1,.012,2.8,white,false));for(let s of [-1,1])box(scene,s*6.05,.005,-90,.09,.01,220,white,false);
 function sign(parent, text, x, y, z, w, h, color = '#d9d9c5') {
- const lines = Array.isArray(text) ? text : [text];
- const isConference = lines.length > 1;
- const width = isConference ? 1024 : 512;
- const height = isConference ? 256 : 128;
- const font = isConference ? '700 82px Unbounded' : '800 48px Montserrat';
+ const isTerminal = text === 'Terminal';
+ const width = isTerminal ? 1024 : 512;
+ const height = isTerminal ? 192 : 128;
+ const font = isTerminal ? '700 100px Unbounded' : '800 48px Montserrat';
 
  const draw = ctx => {
   ctx.fillStyle = '#24132e';
-  if (isConference) {
+  if (isTerminal) {
    const gradient = ctx.createLinearGradient(0, 0, width, height);
    gradient.addColorStop(0, '#21112f');
    gradient.addColorStop(.55, '#4c1c42');
@@ -37,7 +34,7 @@ function sign(parent, text, x, y, z, w, h, color = '#d9d9c5') {
    ctx.fillStyle = gradient;
   }
   ctx.fillRect(0, 0, width, height);
-  if (isConference) {
+  if (isTerminal) {
    ctx.strokeStyle = 'rgba(255,111,187,.55)';
    ctx.lineWidth = 4;
    ctx.strokeRect(3, 3, width - 6, height - 6);
@@ -46,40 +43,48 @@ function sign(parent, text, x, y, z, w, h, color = '#d9d9c5') {
   ctx.font = font + ', Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  lines.forEach((line, index) => {
-   const lineY = height / 2 + (index - (lines.length - 1) / 2) * 90;
-   if (isConference) {
-    ctx.shadowColor = '#ff3da2';
-    ctx.shadowBlur = 30;
-    ctx.fillStyle = '#ffb2dd';
-    ctx.fillText(line, width / 2, lineY, width - 64);
-    ctx.shadowBlur = 9;
-   }
-   ctx.fillStyle = color;
-   ctx.fillText(line, width / 2, lineY, width - 64);
-   ctx.shadowBlur = 0;
-  });
+  if (isTerminal) {
+   ctx.shadowColor = '#ff3da2';
+   ctx.shadowBlur = 18;
+  }
+  ctx.fillStyle = color;
+  ctx.fillText(text, width / 2, height / 2, width - 64);
+  ctx.shadowBlur = 0;
  };
 
  const map = texture(width, height, draw);
- document.fonts?.load(font, lines.join(' ')).then(() => {
+ document.fonts?.load(font, text).then(() => {
   draw(map.image.getContext('2d'));
   map.needsUpdate = true;
  }).catch(() => { /* Preserve the fallback if the font cannot be loaded. */ });
  return box(parent, x, y, z, w, h, .05, new T.MeshBasicMaterial({ map }), false);
 }
 const blocks=[];for(let i=0;i<16;i++){const block=new T.Group(),surface=new T.Group();block.add(surface);block.userData.surface=surface;block.position.z=10-i*15;for(const side of [-1,1]){box(surface,side*8.6,-.02,0,4.6,.35,15,concrete,false);box(surface,side*6.4,.12,0,.22,.35,15,curb,false);}scene.add(block);blocks.push(block)}
-const robot=new T.Group();scene.add(robot);let character=null,assetReady=false,cityInstalled=false,intersectionBackdrops=[];
+const robot=new T.Group();scene.add(robot);let character=null,assetReady=false,intersectionBackdrops=[];
 const contactMap=texture(64,64,c=>{const g=c.createRadialGradient(32,32,1,32,32,32);g.addColorStop(0,'rgba(15,22,24,.65)');g.addColorStop(.35,'rgba(15,22,24,.3)');g.addColorStop(1,'rgba(15,22,24,0)');c.fillStyle=g;c.fillRect(0,0,64,64)});
 const footShadows=Array.from({length:2},()=>{const shadow=new T.Mesh(new T.PlaneGeometry(.3,.42),new T.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false,toneMapped:false}));shadow.rotation.x=-Math.PI/2;shadow.visible=false;scene.add(shadow);return shadow;});
 let impactPlane=null;
 const intersections=[];
-let loadedCharacterId=null;
-async function prepareCharacter(id=DEFAULT_CHARACTER_ID){
- $('start').disabled=true;$('quiz-back').disabled=true;
- try{const [loaded,city]=await Promise.all([loadedCharacterId===id?Promise.resolve(null):loadCharacter(id,globalThis.RUNNER_MODEL_URL),cityInstalled?Promise.resolve(null):loadCityAssets()]);if(city){installCityAssets(blocks,city);intersectionBackdrops=Array.from({length:intersectionTimes.length},(_,i)=>createIntersectionBackdrop(city,i));cityInstalled=true;}if(loaded){if(character)robot.remove(character.group);character=loaded;robot.add(character.group);loadedCharacterId=id;}assetReady=true;return true;}
- catch(error){console.error('Character loading failed',error);assetReady=false;return false;}
- finally{$('start').disabled=false;$('quiz-back').disabled=false;}
+async function prepareCharacter() {
+ const start = $('start');
+ start.disabled = true;
+ $('start-label').textContent = 'Загрузка…';
+ $('load-error').hidden = true;
+ try {
+  const [runner, city] = await Promise.all([loadCharacter(), loadCityAssets()]);
+  installCityAssets(blocks, city);
+  intersectionBackdrops = intersectionTimes.map((_, index) => createIntersectionBackdrop(city, index));
+  character = runner;
+  robot.add(character.group);
+  assetReady = true;
+  $('start-label').textContent = 'Начать забег';
+ } catch (error) {
+  console.error('Game assets failed to load', error);
+  $('load-error').hidden = false;
+  $('start-label').textContent = 'Повторить загрузку';
+ } finally {
+  start.disabled = false;
+ }
 }
 
 const wheelGeo=new T.CylinderGeometry(.35,.35,.22,16);wheelGeo.rotateZ(Math.PI/2);const hubGeo=new T.CylinderGeometry(.19,.19,.24,12);hubGeo.rotateZ(Math.PI/2);const vehicleMats=[mat('#57c1c8'),mat('#cf5c9d'),mat('#9f79d3'),mat('#7778bc')];const headlights=mat('#e9fffc',.2,.3,{emissive:'#bbfff5',emissiveIntensity:1.8});const rear=mat('#a92b71',.3,.3,{emissive:'#d9318b',emissiveIntensity:.6});
@@ -119,7 +124,7 @@ box(finish,0,4.88,4.05,10.7,.44,4.1,canopyYellow);box(finish,0,4.63,4.05,10.6,.0
 box(finish,0,4.88,6.12,10.7,.44,.13,canopyYellow,false);box(finish,0,4.63,6.14,10.7,.06,.14,canopyEdge,false);
 for(const side of [-1,1]){box(finish,side*4.9,2.35,5.75,.18,4.65,.18,terminalSteel);box(finish,side*3.4,4.57,4.4,1.5,.07,.22,terminalLight,false);}
 const signHalo=new T.Sprite(new T.SpriteMaterial({map:glowTexture,color:'#ff76ba',transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,opacity:.32}));signHalo.position.set(0,7.2,2.30);signHalo.scale.set(13.6,3.8,1);finish.add(signHalo);
-sign(finish,['Китай AI x','Open Source'],0,7.2,2.4,10.6,2.1,'#fff8fd');
+sign(finish,'Terminal',0,7.2,2.4,10.6,2.1,'#fff8fd');
 scene.add(finish);finish.visible=false;
 const duration = 72;
 const intersectionTimes = [16, 50];
@@ -128,7 +133,7 @@ let state='ready',time=0,distance=0,lane=0,px=0,lateralSpeed=0,height=0,velocity
 const inkRenderer=createInkRenderer(renderer,scene,camera);
 function resize(){let r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(camera.aspect<1?30:27))/Math.min(1,camera.aspect)));camera.updateProjectionMatrix();inkRenderer.resize()}addEventListener('resize',resize);resize();
 function grounded(){return velocity<=0 && (height<=.001 || !!onVehicleRoof(px,height,objects));}
-function reset(){if(!assetReady){prepareCharacter();return;}for(let o of objects)o.mesh.visible=false;objects=[];state='playing';document.body?.classList?.remove('game-won');time=0;distance=0;lane=0;px=0;lateralSpeed=0;height=0;velocity=0;coyoteRemaining=0;score=0;lives=1;nextSpawn=.7;rowCount=0;lastLaneTraffic=[-100,-100,-100];impactPlane=null;for(const p of sparks)p.sprite.visible=false;for(const m of intersections)scene.remove(m.group);intersections.length=0;for(const b of blocks){b.visible=true;b.userData.surface.visible=true;if(b.userData.cityObjects)b.userData.cityObjects.visible=true;}nextIntersection=0;finish.visible=false;robot.visible=true;robot.position.set(0,0,0);robot.rotation.set(0,Math.PI,0);$('modal').hidden=true;$('result').hidden=true;$('pause-label').textContent='Пауза';sound.start({restart:true});sync()}
+function reset(){if(!assetReady)return;$('finish-coin-rain').replaceChildren();for(let o of objects)o.mesh.visible=false;objects=[];state='playing';document.body?.classList?.remove('game-won');time=0;distance=0;lane=0;px=0;lateralSpeed=0;height=0;velocity=0;coyoteRemaining=0;score=0;lives=1;nextSpawn=.7;rowCount=0;lastLaneTraffic=[-100,-100,-100];impactPlane=null;for(const p of sparks)p.sprite.visible=false;for(const m of intersections)scene.remove(m.group);intersections.length=0;for(const b of blocks){b.visible=true;b.userData.surface.visible=true;if(b.userData.cityObjects)b.userData.cityObjects.visible=true;}nextIntersection=0;finish.visible=false;robot.visible=true;robot.position.set(0,0,0);robot.rotation.set(0,Math.PI,0);$('modal').hidden=true;$('result').hidden=true;$('pause-label').textContent='Пауза';sound.start({restart:true});sync()}
 const FINISH_BONUS = 50;
 
 function celebrateFinish() {
@@ -166,7 +171,6 @@ function end(win) {
  }
 
  $('modal').hidden = false;
- $('start-footer').hidden = true;
  $('title').classList.remove('start-title');
  $('caption').hidden = !win;
  $('caption').textContent = win ? 'Прибытие в терминал' : '';
@@ -175,9 +179,6 @@ function end(win) {
  $('result').hidden = false;
  $('finish-bonus').hidden = !win;
  $('start-label').textContent = 'Новый забег';
- $('quiz').hidden = true;
- $('quiz-back').hidden = true;
- submitResult();
  sync();
 }
 function jump(){if(state==='paused')togglePause();if(state!=='playing'||(!grounded()&&coyoteRemaining<=0))return;coyoteRemaining=0;velocity=9.9;sound.jump();}
@@ -195,43 +196,16 @@ function advanceLane(dt){
  px=next;
 }
 function togglePause(){if(state==='playing'){state='paused';sound.pause();$('pause-label').textContent='Продолжить'}else if(state==='paused'){state='playing';sound.start();$('pause-label').textContent='Пауза'}}
-// Registration stays in memory until the run's result is saved.
-const resultEndpoint='https://openscaler-run-results-26.timurfazullin.chatgpt.site';
-let registration={alias:'',character:''},resultVersion=0,pendingResult=null,runToken=null,pairVersion=0;
-function drawPairQR(url){const qr=qrcode(0,'M');qr.addData(url);qr.make();const n=qr.getModuleCount(),scale=5,margin=4,canvas=$('pair-qr');canvas.width=canvas.height=(n+margin*2)*scale;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#160c20';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+margin)*scale,(y+margin)*scale,scale,scale);}
-let displaySecret;try{displaySecret=sessionStorage.getItem('runner-display-secret');}catch{}if(!/^[a-f0-9]{48}$/.test(displaySecret||'')){displaySecret=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');try{sessionStorage.setItem('runner-display-secret',displaySecret);}catch{}}
-async function beginPair(){
- $('finish-coin-rain').replaceChildren();
- $('start-footer').hidden = false;
- $('title').classList.add('start-title');
- const version=++pairVersion;runToken=null;registration={alias:'',character:''};
- $('modal').hidden=false;$('result').hidden=true;$('caption').hidden=true;$('quiz').hidden=false;$('save-status').hidden=true;$('save-retry').hidden=true;$('quiz-error').hidden=true;
- $('telegram').hidden=true;$('quiz-label').hidden=true;$('quiz-options').hidden=true;$('quiz-character').hidden=true;$('quiz-back').hidden=true;$('start').hidden=true;
- $('title').classList.remove('quiz-title');$('title').textContent='Беги, робот, беги!';$('quiz-step').textContent='Вход через Telegram';$('quiz-hint').textContent='';
- const url='https://t.me/OPENSCALERDAY_bot?start=run';drawPairQR(url);$('pair-qr').hidden=false;$('pair-link').href=url;$('pair-link').hidden=false;
- try{const response=await fetch(resultEndpoint+'/api/display/register',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});if(version!==pairVersion)return;if(!response.ok)throw new Error(response.status===409?'occupied':'unavailable');
- let delivered=false;
- async function poll(){if(version!==pairVersion)return;try{const response=await fetch(resultEndpoint+'/api/display/status',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({secret:displaySecret}),cache:'no-store'});const data=await response.json();if(!response.ok)throw Error();if(version!==pairVersion)return;if(data.status==='expired')return;if(!delivered&&data.status==='ready'&&data.alias&&data.character&&data.token){delivered=true;registration={alias:data.alias,character:data.character};runToken=data.token;await initialScene;if(version!==pairVersion)return;$('pair-qr').hidden=true;$('pair-link').hidden=true;$('quiz-step').textContent='Всё готово';$('start-footer').hidden=true;$('title').classList.remove('start-title');$('title').classList.add('quiz-title');$('title').textContent='Робот готов к забегу';$('quiz-hint').textContent='@'+data.alias;$('quiz-character').textContent=getCharacter(data.character).name;$('quiz-character').hidden=false;$('start').hidden=false;$('start').disabled=true;$('start-label').textContent='Загружаем робота…';if(await prepareCharacter(data.character))$('start-label').textContent='Начать забег';else{$('start-label').textContent='Повторить загрузку';$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;}}}catch{}if(version===pairVersion)setTimeout(poll,delivered?15000:1400);}
- poll();
- }catch(error){if(version!==pairVersion)return;setTimeout(()=>{if(version===pairVersion)beginPair();},3000);}
+async function startRun() {
+ if (state === 'playing' || state === 'paused') return;
+ sound.init();
+ if (sound.ctx?.state === 'suspended') sound.ctx.resume();
+ if (!assetReady) await prepareCharacter();
+ if (assetReady) reset();
 }
-async function advanceQuiz(){
- if(state==='won'||state==='lost'){resultVersion++;pendingResult=null;runToken=null;state='ready';sound.pause();for(const o of objects)o.mesh.visible=false;objects=[];for(const m of intersections)scene.remove(m.group);intersections.length=0;for(const b of blocks){b.visible=true;b.userData.surface.visible=true;if(b.userData.cityObjects)b.userData.cityObjects.visible=true;}for(const p of sparks)p.sprite.visible=false;finish.visible=false;time=distance=lane=px=lateralSpeed=height=velocity=score=0;robot.position.set(0,0,0);impactPlane=null;document.body.classList.remove('game-won');beginPair();return;}
- if(!runToken){beginPair();return;}if(!assetReady||loadedCharacterId!==registration.character){$('start-label').textContent='Загружаем робота…';if(!await prepareCharacter(registration.character)){$('quiz-error').textContent='Не удалось загрузить робота. Попробуй ещё раз.';$('quiz-error').hidden=false;$('start-label').textContent='Повторить загрузку';return;}}
- sound.init();if(sound.ctx?.state==='suspended')sound.ctx.resume();reset();
-}
-async function submitResult(){
- const version=++resultVersion;$('save-retry').hidden=true;
- if(!pendingResult)pendingResult={alias:registration.alias,score,token:runToken};
- const payload=JSON.stringify(pendingResult);
- $('save-status').textContent='Сохраняем результат…';$('save-status').hidden=false;
- try{
-  const response=await fetch(resultEndpoint+'/api/result',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:payload});
-  const data=await response.json();if(!response.ok||!data.ok)throw new Error('Save failed');
-  if(version!==resultVersion)return;$('save-status').hidden=true;
- }catch(error){if(version!==resultVersion)return;$('save-status').textContent='Не удалось подтвердить отправку результата. Проверь соединение и попробуй ещё раз.';$('save-status').hidden=false;$('save-retry').hidden=false;}
-}
-$('save-retry').onclick=submitResult;$('start').onclick=advanceQuiz;$('pause').onclick=togglePause;
+
+$('start').onclick = startRun;
+$('pause').onclick = togglePause;
 $('mute').onclick=()=>{const muted=sound.toggle();$('mute-label').textContent=muted?'Звук: выкл.':'Звук: вкл.';$('mute').setAttribute('aria-pressed',String(muted));};$('volume').oninput=e=>sound.setVolume(Number(e.target.value)/100);
 addEventListener('keydown',e=>{if(e.target?.matches?.('input'))return;if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.code==='KeyA'||e.key==='ArrowLeft')move(-1);if(e.code==='KeyD'||e.key==='ArrowRight')move(1);if(e.code==='Space'||e.key==='ArrowUp')jump();if(e.code==='KeyP')togglePause()});document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='playing')togglePause();else sound.pauseMusic();}else if(state==='lost'||state==='won')sound.resumeMusic();});let touch=null;
 function matchingTouch(list){return touch&&Array.from(list).find(t=>t.identifier===touch.id);}
@@ -371,6 +345,5 @@ function animate(dt,clock){
  camera.position.x=T.MathUtils.damp(camera.position.x,px*.25,4,dt);camera.position.y=T.MathUtils.damp(camera.position.y,3.2+height*.22,5,dt);camera.lookAt(px*.2,1.2+height*.1,-12);
 }
 let previous=0;function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-previous)/1000||0);previous=now;pollGamepads();if(state==='playing'){let n=Math.ceil(dt/(1/120));for(let i=0;i<n&&state==='playing';i++)update(dt/n);sound.update(objects,px,height,grounded(),time,dt);}if(state!=='paused')animate(dt,now/1000);inkRenderer.setHeatHaze(character?.thrusters?.pods,(state==='playing'||state==='paused')&&!grounded(),time);inkRenderer.render()}requestAnimationFrame(frame);
-const initialScene=prepareCharacter();
-beginPair();
+prepareCharacter();
 export {update,reset,scene,renderer,objects,coinPool};
