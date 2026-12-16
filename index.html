@@ -119,6 +119,19 @@ button[data-gamepad-a] .gamepad-a {
   margin-right:.45em;
   vertical-align:middle;
 }
+.studio-badge {
+  display:block;
+  width:100%;
+  max-width:280px;
+  margin:22px auto 0;
+  border-radius:14px;
+}
+.studio-badge img {
+  display:block;
+  width:100%;
+  height:auto;
+}
+.studio-badge:focus-visible {outline:3px solid #2fc653;outline-offset:4px}
 @media (max-height:650px) {
   .dialog h1.start-title {font-size:clamp(22px,6vw,32px)}
 }
@@ -129,6 +142,9 @@ button[data-gamepad-a] .gamepad-a {
 <div id="finish-coin-rain" class="finish-coin-rain" aria-hidden="true"></div>
 <div class="modal" id="modal"><section class="dialog"><div id="caption" hidden></div><h1 id="title" class="start-title">Беги, робот, беги!</h1><div id="result" class="result-score" aria-label="Собрано монет" hidden><svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="7" r="1.25" fill="#ae2677"/><path d="M12 10v7" fill="none" stroke="#ae2677" stroke-linecap="round" stroke-width="2.2"/></svg><b id="result-coins">0</b><span class="finish-bonus" id="finish-bonus" hidden></span></div><button id="start" data-gamepad-a disabled><span class="gamepad-a" aria-hidden="true">A</span><span id="start-label">Загрузка…</span></button>
 <p class="load-error" id="load-error" role="alert" hidden>Не удалось загрузить игру.</p>
+<a class="studio-badge" id="studio-badge" href="https://plair.pro/studio" target="_blank" rel="noopener noreferrer" aria-label="PLAIR Studio — открыть сайт">
+  <img src="./assets/logos/plair-studio.png" alt="PLAIR Studio" width="2739" height="1059">
+</a>
 </section></div>
 <div class="bottom"><div class="audio-controls"><button id="mute" aria-pressed="false"><span id="mute-label">Звук: вкл.</span></button><input id="volume" aria-label="Громкость звука" type="range" min="0" max="100" value="55"></div></div>
-</main><noscript>Для игры включите JavaScript.</noscript><script type="module" src="game.js?v=21"></script></body></html>
+</main><noscript>Для игры включите JavaScript.</noscript><script type="module" src="game.js?v=22"></script></body></html>

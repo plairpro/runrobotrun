@@ -171,6 +171,7 @@ function end(win) {
  }
 
  $('modal').hidden = false;
+ $('studio-badge').hidden = true;
  $('title').classList.remove('start-title');
  $('caption').hidden = !win;
  $('caption').textContent = win ? 'Прибытие в терминал' : '';
