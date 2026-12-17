@@ -122,7 +122,7 @@ button[data-gamepad-a] .gamepad-a {
 .start-panel {display:contents}
 @media (min-width:761px) {
   .start-panel {display:block;position:relative}
-  .start-panel .studio-badge {left:0;top:calc(100% + 24px);bottom:auto;transform:none}
+  .start-panel .studio-badge {position:fixed;left:max(5%,calc((100vw - 1600px)/2 + 5%));top:auto;bottom:max(24px,env(safe-area-inset-bottom));transform:none}
 }
 .studio-badge {
   position:absolute;
